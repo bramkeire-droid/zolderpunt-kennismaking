@@ -76,7 +76,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { type Bron, voerUit } from '../_shared/zarvis/gereedschap.ts';
 import { type BewaardePost, herreken, tariefVanPost, tel9 } from './reken.ts';
 import { zarvisBeheerder } from './toegang.ts';
-import { DIENST_ACTIES, dienstSleutelGeldig, gevraagdeNummers, koppelNummers } from './dienst.ts';
+import { DIENST_ACTIES, dienstSleutelGeldig, gevraagdeDossiernummers, gevraagdeNummers, koppelNummers } from './dienst.ts';
 import { HAND_ACTIES, handSleutelGeldig, kanNemen, standNaBevestig, standNaHand, type Opdracht } from './faseHand.ts';
 import { naamScore, telefoonVorm, vouwKlank, zoekSoort } from './klank.ts';
 import { gemeenteUit, postcodeUit } from './gemeente.ts';
@@ -188,15 +188,23 @@ async function nummersUit(db: any, gevraagd: Set<string>): Promise<Record<string
 }
 
 // Sprint 1: de dienstfunctie van SPRAAK (WhatsApp op de cloudserver), zonder Brams aanmelding. Alleen met de eigen
-// sleutel COMPASS_DIENST_SLEUTEL (header x-compass-dienst-sleutel), alleen de actie 'nummers'.
+// sleutel COMPASS_DIENST_SLEUTEL (header x-compass-dienst-sleutel), alleen 'nummers' en 'leads_van_dossiernummers'.
 async function dienstVraag(req: Request): Promise<Response> {
   if (!dienstSleutelGeldig(req.headers.get('x-compass-dienst-sleutel'), Deno.env.get('COMPASS_DIENST_SLEUTEL'))) return json({ error: 'Onbekende of lege sleutel.' }, 401);
-  const b = await req.json().catch(() => null) as { actie?: string; sleutels?: unknown } | null;
-  if (!b || !(DIENST_ACTIES as readonly string[]).includes(String(b.actie))) return json({ error: "Deze sleutel mag alleen de actie 'nummers'." }, 403);
+  const b = await req.json().catch(() => null) as { actie?: string; sleutels?: unknown; dossiernummers?: unknown } | null;
+  if (!b || !(DIENST_ACTIES as readonly string[]).includes(String(b.actie))) return json({ error: "Deze sleutel mag alleen de acties 'nummers' en 'leads_van_dossiernummers'." }, 403);
+  const db = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  if (b.actie === 'leads_van_dossiernummers') {
+    // ZL-nummer -> lead-id, alleen ids (voor de WhatsApp-dienst van SPRAAK, via contacten-loket dossiers_van_nummers).
+    const nrs = gevraagdeDossiernummers(b.dossiernummers);
+    if (!nrs.size) return json({ leads: {} });
+    const { data, error } = await db().from('leads').select('id, bouwflow_project_number').in('bouwflow_project_number', [...nrs]);
+    if (error) throw new Error(error.message);
+    return json({ leads: Object.fromEntries((data ?? []).map((l) => [String(l.bouwflow_project_number), String(l.id)])) });
+  }
   const gevraagd = gevraagdeNummers(b.sleutels);
   if (!gevraagd.size) return json({ koppeling: {} });
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  return json({ koppeling: await nummersUit(db, gevraagd) });
+  return json({ koppeling: await nummersUit(db(), gevraagd) });
 }
 
 // ---- Sprint 2 (SPRINTPLAN-OVERAL): de hand op de cloudserver (zarvis-server/bouwflow) -----------------------------

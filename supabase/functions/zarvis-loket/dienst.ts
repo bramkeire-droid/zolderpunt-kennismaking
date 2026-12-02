@@ -1,9 +1,10 @@
 // Sprint 1 van SPRINTPLAN-OVERAL (26 november, baan LOKETTEN): WhatsApp verhuist naar een cloudserver zonder Brams
 // aanmelding. De dienstfunctie van SPRAAK (zarvis-whatsapp-dienst, in Zarvis) vraagt hier welk dossier bij een
 // telefoonnummer hoort, met een eigen sleutel (COMPASS_DIENST_SLEUTEL, header x-compass-dienst-sleutel).
-// Die sleutel mag ALLEEN de actie 'nummers': nummer -> dossier-id, geen namen of inhoud. Zuiver; getest in dienst_test.ts.
+// Die sleutel mag ALLEEN de acties 'nummers' (nummer -> dossier-id) en 'leads_van_dossiernummers' (ZL-nummer -> dossier-id),
+// geen namen of inhoud. Zuiver; getest in dienst_test.ts.
 
-export const DIENST_ACTIES = ['nummers'] as const;
+export const DIENST_ACTIES = ['nummers', 'leads_van_dossiernummers'] as const;
 
 /** Vergelijkt in vaste tijd. Een lege, korte of ontbrekende sleutel is nooit geldig, ook als de instelling leeg is. */
 export function dienstSleutelGeldig(gegeven: string | null | undefined, echt: string | null | undefined): boolean {
@@ -29,6 +30,11 @@ export function koppelNummers(gevraagd: Set<string>, dossiers: { id: string; tel
   }
   return koppeling;
 }
+
+/** De gevraagde dossiernummers in de vorm ZL-0420 ("zl 420" mag ook), hoogstens 200. */
+export const gevraagdeDossiernummers = (lijst: unknown) => new Set((Array.isArray(lijst) ? lijst : [])
+  .map((x) => typeof x === 'string' ? /^\s*zl[\s-]*(\d{1,4})\s*$/i.exec(x) : null)
+  .filter((m): m is RegExpExecArray => !!m).map((m) => `ZL-${m[1].padStart(4, '0')}`).slice(0, 200));
 
 /** De gevraagde sleutels: alleen 9 cijfers, hoogstens 400. */
 export const gevraagdeNummers = (sleutels: unknown) => new Set((Array.isArray(sleutels) ? sleutels : []).filter((x): x is string => typeof x === 'string' && /^\d{9}$/.test(x)).slice(0, 400));
