@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { alleAdressen, mergeCommunicatie } from '@/lib/leadEmails';
 import {
   fetchCommunicatie,
   fetchCommunicatieViaEmail,
@@ -37,6 +38,7 @@ type LeadInfo = {
   voornaam: string | null;
   achternaam: string | null;
   email: string | null;
+  customer_id: string | null;
   bouwflow_project_number: string | null;
   bouwflow_phase: string | null;
 };
@@ -141,13 +143,22 @@ export default function DossierCommunicatie({ leadId }: Props) {
       try {
         const { data: rij, error } = await supabase
           .from('leads')
-          .select('id, voornaam, achternaam, email, bouwflow_project_number, bouwflow_phase')
+          .select('id, voornaam, achternaam, email, customer_id, bouwflow_project_number, bouwflow_phase')
           .eq('id', leadId)
           .maybeSingle();
         if (error) throw new Error(error.message);
         if (!rij) throw new Error('Dossier niet gevonden.');
         if (cancelled) return;
         setLead(rij as LeadInfo);
+
+        // Alle adressen van de klant: hoofdadres + extra adressen uit klant_contactgegevens.
+        const { data: extraRijen, error: extraFout } = rij.customer_id
+          ? await supabase.from('klant_contactgegevens').select('waarde').eq('customer_id', rij.customer_id).eq('soort', 'email')
+          : { data: [], error: null };
+        if (extraFout) throw new Error(extraFout.message);
+        const adressen = alleAdressen(rij.email, (extraRijen ?? []).map((x) => x.waarde));
+        const viaAdressen = async () =>
+          mergeCommunicatie(await Promise.all(adressen.map((a) => fetchCommunicatieViaEmail(a))));
 
         if (rij.bouwflow_project_number) {
           const resultaat = await fetchCommunicatie(rij.bouwflow_project_number);
@@ -169,8 +180,8 @@ export default function DossierCommunicatie({ leadId }: Props) {
           // Liever te veel tonen dan te weinig: een mail die er niet bij hoort
           // herken je meteen, een mail die ontbreekt niet.
           const zonderMail = !resultaat?.gevonden || (resultaat.mails ?? []).length === 0;
-          if (zonderMail && rij.email) {
-            const viaEmail = await fetchCommunicatieViaEmail(rij.email);
+          if (zonderMail && adressen.length) {
+            const viaEmail = await viaAdressen();
             if (cancelled) return;
             if ((viaEmail?.mails ?? []).length > 0) {
               setData(viaEmail);
@@ -181,8 +192,8 @@ export default function DossierCommunicatie({ leadId }: Props) {
 
           setData(resultaat);
           setBron('zl');
-        } else if (rij.email) {
-          const resultaat = await fetchCommunicatieViaEmail(rij.email);
+        } else if (adressen.length) {
+          const resultaat = await viaAdressen();
           if (cancelled) return;
           setData(resultaat);
           setBron('email');

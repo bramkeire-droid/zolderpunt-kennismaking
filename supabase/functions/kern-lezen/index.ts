@@ -11,7 +11,7 @@ import postgres from 'npm:postgres@3.4.5';
 
 const SLEUTEL_SHA256 = '34ea2c042ef10d1a2f84c4b4705d1b04574b00d74abb1dbc446d90b8322d64bf';
 const MAILCRM = ['companies', 'contacts', 'projects', 'emails', 'email_cc', 'calls', 'call_deelnemers', 'email_dossiers', 'verstuurde_mails'];
-const COMPASS = ['leads', 'customers', 'dossier_fase_log', 'dossier_chat', 'pre_intake', 'calculaties', 'gesprekken', 'gesprek_notities', 'rapporten', 'inbound_memos', 'bouwflow_phases'];
+const COMPASS = ['leads', 'customers', 'klant_contactgegevens', 'dossier_fase_log', 'dossier_chat', 'pre_intake', 'calculaties', 'gesprekken', 'gesprek_notities', 'rapporten', 'inbound_memos', 'bouwflow_phases'];
 const TABELLEN = (Deno.env.get('SUPABASE_URL') ?? '').includes('ipnebgcuokehllepqwwm') ? MAILCRM : COMPASS;
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
