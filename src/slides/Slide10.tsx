@@ -14,6 +14,7 @@ import { normalizeLeadMedia, imagesOnly, resignLeadFotos } from '@/lib/leadMedia
 import { formatDatum } from '@/components/report/reportConstants';
 import { downloadBlob, openDownloadWindow } from '@/lib/downloadFile';
 import { bewaarRapport, type RapportRij } from '@/lib/rapporten';
+import { bouwRapportTekst, heeftSamenvatting } from '@/lib/rapportTekst';
 import RapportMailDialog from '@/components/dossier/RapportMailDialog';
 
 const fmt = (n: number) =>
@@ -69,7 +70,9 @@ export default function Slide10() {
   const [bewaardRapport, setBewaardRapport] = useState<RapportRij | null>(null);
   const [mailOpen, setMailOpen] = useState(false);
 
-  const hasAiSummary = !!(lead.rapport_situatie_ai && lead.rapport_verwachtingen_ai && lead.rapport_besproken_ai);
+  // Eén gevuld veld volstaat: wie op Slide 9 een alinea leegmaakte, mag hier
+  // niet alles door een nieuwe AI-tekst overschreven zien.
+  const hasAiSummary = heeftSamenvatting(lead);
 
   const generateAiSummary = useCallback(async (): Promise<boolean> => {
     try {
@@ -97,20 +100,16 @@ export default function Slide10() {
         return false;
       }
 
-      updateLead({
+      const velden = {
         rapport_situatie_ai: data.situatie_tekst || '',
         rapport_verwachtingen_ai: data.verwachtingen_tekst || '',
         rapport_besproken_ai: data.besproken_tekst || '',
         rapport_aandachtspunten_ai: data.aandachtspunten_tekst || '',
+      };
+      updateLead({
+        ...velden,
         waarde_tekst_ai: data.waarde_tekst || 'Extra leefruimte gecreëerd uit ruimte die er al was.',
-        rapport_tekst: [
-          `Rapport voor ${lead.voornaam || 'klant'} ${lead.achternaam || ''}`.trim(),
-          `Datum: ${formatDatum(lead.gesprek_datum || new Date().toISOString().split('T')[0])}`,
-          '', '— Situatie —', data.situatie_tekst || '',
-          '', '— Verwachtingen —', data.verwachtingen_tekst || '',
-          '', '— Wat we bespraken —', data.besproken_tekst || '',
-          '', '— Aandachtspunten —', data.aandachtspunten_tekst || '',
-        ].join('\n'),
+        rapport_tekst: bouwRapportTekst(lead, velden),
       });
       return true;
     } catch (e) {
