@@ -13,6 +13,11 @@ import RapportMailDialog from '@/components/dossier/RapportMailDialog';
  * een rapport van vorige maand hoort de cijfers van vorige maand te tonen, ook
  * als de calculator intussen gewijzigd is. Daarnaast staat het transcript dat
  * bij dat rapport hoorde — de invoer waarmee het gemaakt is.
+ *
+ * Elke PDF-generatie op Slide 10 bewaart een nieuwe rij, en dat blijft zo: een
+ * gemaild rapport moet bewaard blijven zoals de klant het kreeg. Omdat alle
+ * versies dezelfde bestandsnaam dragen, nummeren we ze per soort en markeren we
+ * de nieuwste.
  */
 
 const BRON_LABEL: Record<string, string> = {
@@ -88,6 +93,16 @@ export default function RapportenLijst({ leadId, onAantal }: Props) {
     }
   };
 
+  // rijen staan nieuwste eerst; tel van oud naar nieuw per soort.
+  const versie = new Map<string, string>();
+  const aantal: Record<string, number> = {};
+  for (const r of rijen) aantal[r.bron] = (aantal[r.bron] ?? 0) + 1;
+  const teller: Record<string, number> = {};
+  for (const r of [...rijen].reverse()) {
+    const nr = (teller[r.bron] = (teller[r.bron] ?? 0) + 1);
+    if (aantal[r.bron] > 1) versie.set(r.id, `Versie ${nr}${nr === aantal[r.bron] ? ' (nieuwste)' : ''} · `);
+  }
+
   if (laden) {
     return (
       <section className="rounded-lg border border-slate-200 bg-white p-4">
@@ -125,7 +140,7 @@ export default function RapportenLijst({ leadId, onAantal }: Props) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-900">{rij.bestandsnaam}</p>
               <p className="text-xs text-slate-500">
-                {datumTijd(rij.gegenereerd_op)}
+                {versie.get(rij.id) ?? ''}{datumTijd(rij.gegenereerd_op)}
                 {rij.bytes ? ` · ${grootte(rij.bytes)}` : ''}
                 {BRON_LABEL[rij.bron] ? ` · ${BRON_LABEL[rij.bron]}` : ''}
               </p>

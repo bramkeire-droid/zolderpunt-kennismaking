@@ -250,6 +250,7 @@ function CoverPage({ data }: { data: ReportData }) {
 // PAGINA 2 — SAMENVATTING GESPREK
 // ═══════════════════════════════════════════════════════════════════════
 function SamenvattingPage({ data }: { data: ReportData }) {
+  const heeftPrijs = prijsExcl(data) > 0;
   const hasSummary = !!(data.situatie || data.verwachtingen || data.besproken);
 
   const aiSections = [
@@ -295,7 +296,9 @@ function SamenvattingPage({ data }: { data: ReportData }) {
       )}
 
       <Text style={[s.bodyItalic, { marginTop: 20 }]}>
-        Op basis van dit gesprek maakten we onderstaande prijsindicatie op. Tijdens het plaatsbezoek verfijnen we dit verder tot een gedetailleerde offerte op maat.
+        {heeftPrijs
+          ? 'Op basis van dit gesprek maakten we onderstaande prijsindicatie op. Tijdens het plaatsbezoek verfijnen we dit verder tot een gedetailleerde offerte op maat.'
+          : 'Tijdens het plaatsbezoek bekijken we alles ter plaatse en maken we een gedetailleerde offerte op maat.'}
       </Text>
 
       <PageFooter />
@@ -345,7 +348,9 @@ function FeitjeInPdf({ tekst, half = false, labelNummer }: { tekst: string; half
       ) : (
         <View style={s.feitjeBullet} />
       )}
-      <Text style={s.bodyKlein}>{tekst}</Text>
+      {/* flex: 1, anders neemt de tekst zijn volle breedte in en loopt hij
+          in een tweekolomsblok over de rechterkolom heen. */}
+      <Text style={[s.bodyKlein, { flex: 1 }]}>{tekst}</Text>
     </View>
   );
 }
@@ -363,7 +368,7 @@ function FotoGroepBlock({ groep }: {
       <View style={{ marginBottom: 16 }}>
         <Text style={[s.sectionLabel, { marginBottom: 8 }]}>ALGEMENE VASTSTELLINGEN</Text>
         {veelFeitjes ? (
-          <View style={{ flexDirection: 'row' as const, flexWrap: 'wrap' as const }}>
+          <View style={{ flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'space-between' as const }}>
             {groep.feitjes.map((f, i) => <FeitjeInPdf key={i} tekst={f.tekst} half labelNummer={f.label_nummer} />)}
           </View>
         ) : (
@@ -405,7 +410,7 @@ function FotoGroepBlock({ groep }: {
           ))}
           {/* Regular feitjes */}
           {regularFeitjes.length > 3 ? (
-            <View style={{ flexDirection: 'row' as const, flexWrap: 'wrap' as const }}>
+            <View style={{ flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'space-between' as const }}>
               {regularFeitjes.map((f, i) => <FeitjeInPdf key={i} tekst={f.tekst} half />)}
             </View>
           ) : (
@@ -558,12 +563,16 @@ function buildChecklist(inbegrepen: unknown): ChecklistItem[] {
 
 const euroPdf = (n: number) => '€ ' + Math.round(n).toLocaleString('nl-BE');
 
+// || in plaats van ??: de aanroepers mappen budget_excl met "|| 0", waardoor
+// de terugval op prijs_incl6 anders nooit kon triggeren en een legacy-PDF
+// zonder enig bedrag verscheen. 0 = geen prijs: dan geen tekst over een
+// prijsindicatie, nergens in het rapport.
+const prijsExcl = (data: ReportData) =>
+  data.budget_excl || (data.prijs_incl6 ? Math.round(data.prijs_incl6 / 1.06) : 0);
+
 function InvesteringPage({ data }: { data: ReportData }) {
   // Always compute from excl value — both BTW variants always shown
-  // || in plaats van ??: de aanroepers mappen budget_excl met "|| 0", waardoor
-  // de terugval op prijs_incl6 anders nooit kon triggeren en een legacy-PDF
-  // zonder enig bedrag verscheen.
-  const excl = data.budget_excl || (data.prijs_incl6 ? Math.round(data.prijs_incl6 / 1.06) : 0);
+  const excl = prijsExcl(data);
   const peakExcl = excl;
   // Elementen met een eigen min/max hebben hun eigen bandbreedte; die schrijft
   // de calculator apart weg. ±15% blijft de terugval voor oudere dossiers.
@@ -840,7 +849,7 @@ function InvesteringPage({ data }: { data: ReportData }) {
 
       {/* Disclaimer */}
       <Text style={[s.bodyItalic, { marginTop: 12 }]}>
-        Deze indicatie is gebaseerd op ons gesprek en de opgegeven oppervlakte. Na het plaatsbezoek ontvang je een gedetailleerde offerte met vaste prijzen - geen verrassingen achteraf.
+        {excl > 0 ? 'Deze indicatie is gebaseerd op ons gesprek en de opgegeven oppervlakte. ' : ''}Na het plaatsbezoek ontvang je een gedetailleerde offerte met vaste prijzen - geen verrassingen achteraf.
       </Text>
 
       <PageFooter />

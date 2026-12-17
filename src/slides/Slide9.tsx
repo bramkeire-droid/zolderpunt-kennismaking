@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import beeldmerk from '@/assets/beeldmerk-blauw.svg';
 import { RefreshCw } from 'lucide-react';
 import { formatDatum } from '@/components/report/reportConstants';
+import { bouwRapportTekst, leesRapportTekst } from '@/lib/rapportTekst';
 
 export default function Slide9() {
   const { lead, updateLead } = useSession();
@@ -61,31 +62,17 @@ export default function Slide9() {
       }
 
       // AI returned structured narrative texts
-      const rapport = [
-        `Rapport voor ${lead.voornaam || 'klant'} ${lead.achternaam || ''}`.trim(),
-        `Datum: ${formatDatum(lead.gesprek_datum || new Date().toISOString().split('T')[0])}`,
-        '',
-        '— Situatie —',
-        data.situatie_tekst || '',
-        '',
-        '— Verwachtingen —',
-        data.verwachtingen_tekst || '',
-        '',
-        '— Wat we bespraken —',
-        data.besproken_tekst || '',
-        '',
-        '— Aandachtspunten —',
-        data.aandachtspunten_tekst || '',
-      ].join('\n');
-
-      updateLead({
-        rapport_tekst: rapport,
-        waarde_tekst_ai: data.waarde_tekst || 'Extra leefruimte gecreëerd uit ruimte die er al was.',
+      const velden = {
         rapport_situatie_ai: data.situatie_tekst || '',
         rapport_verwachtingen_ai: data.verwachtingen_tekst || '',
         rapport_besproken_ai: data.besproken_tekst || '',
         rapport_aandachtspunten_ai: data.aandachtspunten_tekst || '',
-        rapport_highlights: data.aandachtspunten_tekst || '',
+      };
+      updateLead({
+        ...velden,
+        rapport_tekst: bouwRapportTekst(lead, velden),
+        waarde_tekst_ai: data.waarde_tekst || 'Extra leefruimte gecreëerd uit ruimte die er al was.',
+        rapport_highlights: velden.rapport_aandachtspunten_ai,
       });
     } catch (e: any) {
       console.error('Rapport generation failed:', e);
@@ -99,6 +86,10 @@ export default function Slide9() {
     if (hasRapport || isGenerating) return;
     generate();
   }, [hasRapport, lead.transcript]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Elke bewerking ook naar de vier velden die de PDF en het portaal lezen.
+  const bewerk = (tekst: string) =>
+    updateLead({ rapport_tekst: tekst, ...leesRapportTekst(tekst) });
 
   const handleRegenerate = () => {
     updateLead({
@@ -132,7 +123,7 @@ export default function Slide9() {
             <p className="text-sm text-destructive mb-4">{error}</p>
             <Textarea
               placeholder="Typ hier het rapport..."
-              onChange={e => updateLead({ rapport_tekst: e.target.value })}
+              onChange={e => bewerk(e.target.value)}
               className="min-h-[300px] text-base leading-relaxed"
             />
           </div>
@@ -153,7 +144,7 @@ export default function Slide9() {
             <div className="bg-card border border-border p-8">
               <Textarea
                 value={lead.rapport_tekst}
-                onChange={e => updateLead({ rapport_tekst: e.target.value })}
+                onChange={e => bewerk(e.target.value)}
                 className="min-h-[400px] text-base leading-relaxed border-none bg-transparent resize-none focus-visible:ring-0 p-0"
               />
             </div>
