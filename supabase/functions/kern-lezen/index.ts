@@ -27,6 +27,20 @@ function gelijk(a: string, b: string) {
   return v === 0;
 }
 
+// Compass-only, eenmalig (kern 3.2): de meldsleutel van de trigger kern_meld in de vault zetten. Afgeleid van de leessleutel, nooit de leessleutel zelf; de waarde komt nergens terug.
+async function meldSleutel(leesSleutel: string): Promise<string> {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(leesSleutel), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('kern-meld-compass')));
+  return Array.from(h, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function initMeldsleutel(db: { q(sql: string, p?: unknown[]): Promise<Record<string, any>[]> }, leesSleutel: string, url = 'https://jerekxoryumsnddalket.supabase.co/functions/v1/kern-ontvanger?bron=compass'): Promise<{ status: number; body: object }> {
+  if ((await db.q(`select 1 from vault.secrets where name in ('kern_ontvanger_geheim', 'kern_ontvanger_url')`)).length) return { status: 409, body: { fout: 'bestaat al' } };
+  try {
+    await db.q(`select vault.create_secret($1, 'kern_ontvanger_geheim', 'meldsleutel kern-trigger'), vault.create_secret($2, 'kern_ontvanger_url', 'adres kern-ontvanger')`, [await meldSleutel(leesSleutel), url]);
+  } catch { return { status: 500, body: { fout: 'bewaren mislukt' } }; }
+  return { status: 200, body: { ok: true } };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ fout: 'alleen POST' }, 405);
   if (!gelijk(await sha256(req.headers.get('x-kern-sleutel') ?? ''), SLEUTEL_SHA256)) return json({ fout: 'geen toegang' }, 401);
@@ -34,6 +48,12 @@ Deno.serve(async (req) => {
   if (!url) return json({ fout: 'SUPABASE_DB_URL ontbreekt' }, 500);
   const b = await req.json().catch(() => ({}));
   const sql = postgres(url, { max: 1, prepare: false });
+  if (b.actie === 'init_meldsleutel') {
+    if (TABELLEN !== COMPASS) return json({ fout: 'alleen Compass' }, 400);
+    const r = await initMeldsleutel({ q: async (s, p) => [...await sql.unsafe(s, p ?? [])] }, req.headers.get('x-kern-sleutel') ?? '');
+    await sql.end({ timeout: 2 });
+    return json(r.body, r.status);
+  }
   try {
     const uit = await sql.begin('read only', async (tx) => {
       if (b.actie === 'tel') {
