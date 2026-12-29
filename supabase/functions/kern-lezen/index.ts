@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   const sql = postgres(url, { max: 1, prepare: false });
   if (b.actie === 'init_meldsleutel') {
     if (TABELLEN !== COMPASS) return json({ fout: 'alleen Compass' }, 400);
-    const r = await initMeldsleutel({ q: async (s, p) => [...await sql.unsafe(s, p ?? [])] }, req.headers.get('x-kern-sleutel') ?? '');
+    const r = await initMeldsleutel({ q: async (s, p) => [...await sql.unsafe(s, (p ?? []) as never[])] }, req.headers.get('x-kern-sleutel') ?? '');
     await sql.end({ timeout: 2 });
     return json(r.body, r.status);
   }
