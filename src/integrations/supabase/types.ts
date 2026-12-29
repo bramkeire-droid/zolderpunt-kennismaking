@@ -279,6 +279,60 @@ export type Database = {
           },
         ]
       }
+      dossier_logboek: {
+        Row: {
+          actie: string
+          created_at: string
+          door: string
+          id: string
+          lead_id: string
+          nieuw: NonNullable<Json>
+          oud: NonNullable<Json>
+          ref_id: string | null
+          samenvatting: string
+          teruggedraaid_door: string | null
+          teruggedraaid_op: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actie: string
+          created_at?: string
+          door: string
+          id?: string
+          lead_id: string
+          nieuw?: NonNullable<Json>
+          oud?: NonNullable<Json>
+          ref_id?: string | null
+          samenvatting: string
+          teruggedraaid_door?: string | null
+          teruggedraaid_op?: string | null
+          user_id: string
+        }
+        Update: {
+          actie?: string
+          created_at?: string
+          door?: string
+          id?: string
+          lead_id?: string
+          nieuw?: NonNullable<Json>
+          oud?: NonNullable<Json>
+          ref_id?: string | null
+          samenvatting?: string
+          teruggedraaid_door?: string | null
+          teruggedraaid_op?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dossier_logboek_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dossier_wijziging_log: {
         Row: {
           door: string | null
@@ -1954,6 +2008,28 @@ export type Database = {
           source: string
         }[]
       }
+      compass_dossier_wijzigen: {
+        Args: { p_lead: string; p_nieuw: Json; p_oud: Json }
+        Returns: Json
+      }
+      compass_fase_wijzigen: {
+        Args: {
+          p_lead: string
+          p_naar: string
+          p_reden?: string
+          p_van: string
+        }
+        Returns: Json
+      }
+      compass_mag_schrijven: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      compass_notitie_toevoegen: {
+        Args: { p_lead: string; p_soort?: string; p_tekst: string }
+        Returns: Json
+      }
+      compass_wijziging_terugzetten: { Args: { p_log: string }; Returns: Json }
       dossier_document_pad_toegestaan: {
         Args: { _name: string }
         Returns: boolean
