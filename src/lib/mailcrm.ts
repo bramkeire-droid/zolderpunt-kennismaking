@@ -80,10 +80,36 @@ export type MailInhoud = {
   cc: string[];
   datum: string | null;
   heeft_bijlagen: boolean;
+  /** null: Outlook gaf de lijst niet. */
+  bijlagen?: MailBijlage[] | null;
   inhoud: string;
 };
 
-async function loketCall<T>(body: Record<string, unknown>): Promise<T> {
+export type MailBijlage = {
+  bijlage_id: string | null;
+  naam: string | null;
+  type: string | null;
+  grootte: number | null;
+  /** Staat in de tekst van de mail: een geplakte foto, of een logo uit een handtekening. */
+  in_tekst: boolean;
+};
+
+/** Zonder logo's uit handtekeningen: een beeld in de tekst telt pas vanaf 50 kB. */
+export const echteBijlagen = (lijst: MailBijlage[] | null | undefined) =>
+  (lijst ?? []).filter((b) => b.bijlage_id && (!b.in_tekst || (b.grootte ?? 0) >= 50 * 1024));
+
+/**
+ * De soort waarmee een bijlage in een tabblad mag openen, of null: dan alleen downloaden. Een blob-adres draait
+ * onder Compass zelf, dus html of svg van buiten mag hier nooit in een tabblad komen.
+ */
+export function openbareSoort(naam: string | null): string | null {
+  const ext = /\.([a-z0-9]+)$/i.exec(naam ?? '')?.[1].toLowerCase() ?? '';
+  if (ext === 'pdf') return 'application/pdf';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  return ['png', 'gif', 'webp'].includes(ext) ? `image/${ext}` : null;
+}
+
+async function loketFetch(body: Record<string, unknown>): Promise<Response> {
   const { data: sessie } = await supabase.auth.getSession();
   const token = sessie.session?.access_token;
   if (!token) throw new Error('Niet ingelogd.');
@@ -93,12 +119,19 @@ async function loketCall<T>(body: Record<string, unknown>): Promise<T> {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  const json = await res.json().catch(() => null);
   if (!res.ok) {
+    const json = await res.json().catch(() => null);
     throw new Error((json as { error?: string } | null)?.error ?? `Mail-CRM-loket gaf HTTP ${res.status}`);
   }
-  return json as T;
+  return res;
 }
+
+const loketCall = async <T>(body: Record<string, unknown>): Promise<T> =>
+  (await loketFetch(body)).json().catch(() => null) as Promise<T>;
+
+/** Eén bijlage van één mail, live uit Exchange. */
+export const fetchMailBijlage = async (emailId: string, bijlageId: string) =>
+  (await loketFetch({ action: 'mail_bijlage', email_id: emailId, bijlage_id: bijlageId })).arrayBuffer();
 
 /** Alle communicatie van het dossier met dit ZL-nummer (mails + Leexi-calls). */
 export const fetchCommunicatie = (zl: string) => loketCall<CommunicatieData>({ action: 'mails', zl });
