@@ -49,3 +49,7 @@ verify_jwt = false
 
 [functions.kern-lezen]
 verify_jwt = false
+
+# Connector voor Claude: het token komt van de gebruiker en wordt in de code nagekeken (alleenIngelogd).
+[functions.compass-mcp]
+verify_jwt = false
