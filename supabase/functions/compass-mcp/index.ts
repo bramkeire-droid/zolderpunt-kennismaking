@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { alleenIngelogd } from '../_shared/alleenIngelogd.ts';
 import { GEREEDSCHAP, voerUit } from '../_shared/zarvis/gereedschap.ts';
 import { MAIL_GEREEDSCHAP } from '../_shared/zarvis/mail.ts';
-import { documentenUit, fotosUit, VERKLEIN } from '../zarvis-loket/beelden.ts';
+import { documentenUit, fotosUit, VERKLEIN } from '../_shared/beelden.ts';
 import { behandel, type Tool, type Uitkomst } from './protocol.ts';
 
 // Vaste lijst: nieuw gereedschap bij Zarvis komt hier niet vanzelf bij.
