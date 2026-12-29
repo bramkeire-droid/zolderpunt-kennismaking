@@ -1,12 +1,13 @@
-// compass-mcp: de connector waarmee Claude dossiers LEEST (stap 1 van "Werken in Claude").
+// compass-mcp: de connector waarmee Claude dossiers leest en, na toestemming van de gebruiker, wijzigt (schrijven.ts).
 // Elke vraag loopt met het token van de ingelogde gebruiker, dus RLS is de grens, niet deze code.
-// Schrijft, wist en verstuurt niets. Het gereedschap is dat van Zarvis (_shared/zarvis), alleen de lezende helft.
+// Verstuurt niets. Het leesgereedschap is dat van Zarvis (_shared/zarvis), alleen de lezende helft.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { alleenIngelogd } from '../_shared/alleenIngelogd.ts';
 import { GEREEDSCHAP, voerUit } from '../_shared/zarvis/gereedschap.ts';
 import { MAIL_GEREEDSCHAP } from '../_shared/zarvis/mail.ts';
 import { documentenUit, fotosUit, VERKLEIN } from '../_shared/beelden.ts';
 import { behandel, type Tool, type Uitkomst } from './protocol.ts';
+import { opdrachtVoor, SCHRIJF_TOOLS } from './schrijven.ts';
 
 // Vaste lijst: nieuw gereedschap bij Zarvis komt hier niet vanzelf bij.
 const GEDEELD = ['zoek_dossier', 'lees_dossier', 'lees_gesprekken', 'lees_calculaties', 'lees_whatsapp', 'pijplijn_overzicht', 'lees_mails', 'lees_mail'];
@@ -21,6 +22,8 @@ const TOOLS: Tool[] = [
     name: 'bekijk_foto', description: "Toont één foto van een dossier. Geef dossier_id en het pad uit lees_bestanden.",
     inputSchema: { type: 'object', properties: { dossier_id: { type: 'string' }, pad: { type: 'string' } }, required: ['dossier_id', 'pad'] },
   },
+  { name: 'lees_logboek', description: 'Wat er via Claude in een dossier gewijzigd werd: wie, wanneer, oude en nieuwe waarde, en of het teruggezet is. Nieuwste eerst.', inputSchema: dossierInvoer },
+  ...SCHRIJF_TOOLS,
 ];
 
 const cors = {
@@ -76,6 +79,23 @@ Deno.serve(async (req) => {
   if (!msg || Array.isArray(msg)) return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Ongeldig bericht.' } }, 400);
 
   const uit = await behandel(msg, TOOLS, async (naam, invoer) => {
+    const opdracht = opdrachtVoor(naam, invoer);
+    if (opdracht) {
+      const { data, error } = await db.rpc(opdracht.fn, opdracht.args);
+      if (error) throw new Error(error.message);
+      return tekst(naam === 'wijzig_fase' ? { ...data, let_op: 'Nog niet uitgevoerd: Bouwflow volgt zodra een Compass met de Bouwflow-extensie openstaat. De stand staat in lees_logboek.' } : data);
+    }
+    if (naam === 'lees_logboek') {
+      const [log, fase] = await Promise.all([
+        db.from('dossier_logboek').select('id, door, actie, samenvatting, oud, nieuw, ref_id, created_at, teruggedraaid_op, teruggedraaid_door').eq('lead_id', String(invoer.dossier_id)).order('created_at', { ascending: false }).limit(50),
+        db.from('zarvis_fase_opdrachten').select('id, status, melding').eq('lead_id', String(invoer.dossier_id)),
+      ]);
+      if (log.error) throw new Error(log.error.message);
+      return tekst((log.data ?? []).map(({ id, ref_id, ...x }) => {
+        const o = x.actie === 'fase' ? fase.data?.find((f) => f.id === ref_id) : null;
+        return { log_id: id, ...x, ...(o ? { stand_in_bouwflow: o.status, melding: o.melding } : {}) };
+      }));
+    }
     if (naam === 'lees_bestanden') {
       const alle = await bestanden(db, invoer.dossier_id);
       const rij = await Promise.all(alle.slice(0, 100).map(async (b) => {
