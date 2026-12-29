@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Paperclip } from 'lucide-react';
 import { fetchMailInhoud, formatDatumTijd, type MailInhoud } from '@/lib/mailcrm';
+import MailBijlagen from './MailBijlagen';
 
 interface Props {
   /** emails.id in mail-crm; null = paneel dicht. */
@@ -67,15 +67,11 @@ export default function MailLezenSheet({ emailId, onClose }: Props) {
               {inhoud.cc.length > 0 && (
                 <p><span className="text-muted-foreground">Cc:</span> {inhoud.cc.join(', ')}</p>
               )}
-              <p className="flex items-center gap-2">
-                <span className="text-muted-foreground">Datum:</span> {formatDatumTijd(inhoud.datum)}
-                {inhoud.heeft_bijlagen && (
-                  <span className="inline-flex items-center gap-1 text-muted-foreground">
-                    <Paperclip className="h-3 w-3" /> bijlage(n) — enkel zichtbaar in Outlook
-                  </span>
-                )}
+              <p>
+                <span className="text-muted-foreground">Datum:</span>{' '}{formatDatumTijd(inhoud.datum)}
               </p>
             </div>
+            {emailId && <MailBijlagen key={emailId} emailId={emailId} inhoud={inhoud} />}
             {/* Platte tekst, bewust géén HTML-rendering. */}
             <pre className="whitespace-pre-wrap break-words font-sans text-sm text-foreground leading-relaxed">
               {inhoud.inhoud || '(lege inhoud)'}

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { behandel } from './protocol.ts';
 import { opdrachtVoor, SCHRIJF_TOOLS } from './schrijven.ts';
+import { MAX_TEKST, soortVan, stuk } from './mailbijlagen.ts';
 
 const tools = [{ name: 'lees_dossier', description: 'x', inputSchema: {} }];
 const roep = async () => ({ content: [{ type: 'text', text: 'ok' }] });
@@ -39,4 +40,19 @@ test('wijzig_dossier splitst oud en nieuw, en weigert vreemde of dubbele velden'
   assert.throws(() => w({ veld: 'adres', oud: '', nieuw: 'a' }, { veld: 'adres', oud: '', nieuw: 'b' }));
   assert.throws(() => w());
   assert.equal(opdrachtVoor('lees_dossier', {}), null);
+});
+test('de soort van een bijlage komt uit de inhoud, niet uit de naam', () => {
+  const b = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  assert.equal(soortVan(b('%PDF-1.7')), 'application/pdf');
+  assert.equal(soortVan(b('\xff\xd8\xff\xe0')), 'image/jpeg');
+  assert.equal(soortVan(b('RIFF1234WEBP')), 'image/webp');
+  assert.equal(soortVan(b('<html><script>')), null);
+  assert.equal(soortVan(b('')), null);
+});
+test('een lange PDF komt in hele pagina\'s, zonder er een over te slaan', () => {
+  const p = ['a', 'b', 'c'].map((x) => x.repeat(MAX_TEKST / 2));
+  assert.equal(stuk(p, 1).volgende, 2);
+  assert.match(stuk(p, 2).tekst, /^\[pagina 2\]\nb/);
+  assert.equal(stuk(p, 3).volgende, null);
+  assert.equal(stuk(['x'.repeat(MAX_TEKST * 2), 'y'], 1).volgende, 2);
 });

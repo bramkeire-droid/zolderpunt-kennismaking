@@ -8,6 +8,7 @@ import { MAIL_GEREEDSCHAP } from '../_shared/zarvis/mail.ts';
 import { documentenUit, fotosUit, VERKLEIN } from '../_shared/beelden.ts';
 import { behandel, type Tool, type Uitkomst } from './protocol.ts';
 import { opdrachtVoor, SCHRIJF_TOOLS } from './schrijven.ts';
+import { BIJLAGE_TOOLS, mailbijlagen, openBijlage } from './mailbijlagen.ts';
 
 // Vaste lijst: nieuw gereedschap bij Zarvis komt hier niet vanzelf bij.
 const GEDEELD = ['zoek_dossier', 'lees_dossier', 'lees_gesprekken', 'lees_calculaties', 'lees_whatsapp', 'pijplijn_overzicht', 'lees_mails', 'lees_mail'];
@@ -23,6 +24,7 @@ const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { dossier_id: { type: 'string' }, pad: { type: 'string' } }, required: ['dossier_id', 'pad'] },
   },
   { name: 'lees_logboek', description: 'Wat er via Claude in een dossier gewijzigd werd: wie, wanneer, oude en nieuwe waarde, en of het teruggezet is. Nieuwste eerst.', inputSchema: dossierInvoer },
+  ...BIJLAGE_TOOLS,
   ...SCHRIJF_TOOLS,
 ];
 
@@ -71,6 +73,7 @@ Deno.serve(async (req) => {
   }
 
   const auth = req.headers.get('Authorization')!;
+  const token = auth.slice('Bearer '.length);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY')!, {
     global: { headers: { Authorization: auth } },
   });
@@ -104,6 +107,8 @@ Deno.serve(async (req) => {
       }));
       return tekst({ totaal: alle.length, getoond: rij.length, bestanden: rij });
     }
+    if (naam === 'lees_mailbijlagen') return await mailbijlagen(db, token, invoer.dossier_id);
+    if (naam === 'open_mailbijlage') return await openBijlage(token, invoer);
     if (naam === 'bekijk_foto') {
       // Alleen een foto die echt bij dit dossier hoort.
       const foto = (await bestanden(db, invoer.dossier_id)).find((b) => b.soort === 'foto' && b.pad === invoer.pad);
@@ -116,7 +121,7 @@ Deno.serve(async (req) => {
       for (let i = 0; i < bytes.length; i += 0x8000) b += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return { content: [{ type: 'image', data: btoa(b), mimeType: data.type }] };
     }
-    const r = await voerUit(db, naam, invoer, { token: auth.slice('Bearer '.length) });
+    const r = await voerUit(db, naam, invoer, { token });
     return { ...tekst(r.tekst), ...(r.ok ? {} : { isError: true }) };
   });
   return uit ? json(uit) : new Response(null, { status: 202, headers: cors });

@@ -24,7 +24,7 @@ export async function behandel(
       return goed({
         protocolVersion: msg.params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'zolderpunt-compass', version: '0.2.0' },
+        serverInfo: { name: 'zolderpunt-compass', version: '0.3.0' },
         instructions: UITLEG,
       });
     case 'ping':
