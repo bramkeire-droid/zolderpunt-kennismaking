@@ -12,6 +12,7 @@ import { useSignedLeadFotos } from '@/hooks/useSignedLeadFotos';
 import MediaThumb from '@/components/MediaThumb';
 import KlantDossiers from '@/components/dossier/KlantDossiers';
 import CalculatieHistoriek from '@/components/dossier/CalculatieHistoriek';
+import DossierLogboek from '@/components/dossier/DossierLogboek';
 import AangeleverdDoorKlant from '@/components/dossier/AangeleverdDoorKlant';
 import KlantWerfFormulier from '@/components/dossier/KlantWerfFormulier';
 import KlantExtraGegevens from '@/components/dossier/KlantExtraGegevens';
@@ -344,6 +345,14 @@ export default function DossierOverzicht({ leadId, onOpenDossier }: Props) {
               <AangeleverdDoorKlant leadId={leadId} compact />
             </div>
             <CalculatieHistoriek leadId={leadId} />
+            <div className="lg:col-span-3">
+              <DossierLogboek
+                leadId={leadId}
+                onTeruggezet={() => {
+                  void supabase.from('leads').select('*').eq('id', leadId).maybeSingle().then(({ data }) => { if (data) setLead(data); });
+                }}
+              />
+            </div>
             <div className="lg:col-span-3">
               <KlantDossiers leadId={leadId} customerId={lead.customer_id} onOpenDossier={onOpenDossier} />
             </div>
