@@ -80,7 +80,7 @@ import { DIENST_ACTIES, dienstSleutelGeldig, gevraagdeDossiernummers, gevraagdeN
 import { HAND_ACTIES, handSleutelGeldig, kanNemen, standNaBevestig, standNaHand, type Opdracht } from './faseHand.ts';
 import { naamScore, telefoonVorm, vouwKlank, zoekSoort } from './klank.ts';
 import { gemeenteUit, postcodeUit } from './gemeente.ts';
-import { blad, beeldLink, documentenUit, fotosUit, MAX_BEELD_BYTES, teGroot, VERKLEIN } from './beelden.ts';
+import { blad, beeldLink, documentenUit, fotosUit, MAX_BEELD_BYTES, teGroot, VERKLEIN } from '../_shared/beelden.ts';
 
 const ZARVIS_URL = 'https://jerekxoryumsnddalket.supabase.co';
 // Mail-CRM (IDEE-83: beeldbijlagen uit mails); aangesproken met dezelfde login van Zarvis, geen geheim.
