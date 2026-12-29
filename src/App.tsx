@@ -15,6 +15,7 @@ import Leveranciers from '@/pages/Leveranciers';
 import TarievenBeheer from '@/components/beheer/TarievenBeheer';
 import LoginPage from '@/pages/LoginPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import ToestemmingPage, { TOESTEMMING_PAD } from '@/pages/ToestemmingPage';
 import LiveCalling from '@/pages/LiveCalling';
 import TranscriptValidation from '@/pages/TranscriptValidation';
 import Slide0A from '@/slides/Slide0A';
@@ -468,6 +469,11 @@ function AuthGate() {
 
   if (!user) {
     return <LoginPage />;
+  }
+
+  // Na het inloggen blijft het adres staan, dus de aanvraag gaat hier gewoon verder.
+  if (window.location.pathname === TOESTEMMING_PAD) {
+    return <ToestemmingPage />;
   }
 
   return (
